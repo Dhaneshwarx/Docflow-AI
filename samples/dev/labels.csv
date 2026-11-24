@@ -1,0 +1,13 @@
+file,invoice_no,date,total,supplier,tax,kind,template
+dev_01.pdf,BL-2026-3290,2026-10-04,13971.20,Guindy Software Solutions,2131.20,normal,1
+dev_02.pdf,INV-2026-2738,2026-02-15,30985.50,Perambur Steel Traders,1475.50,normal,2
+dev_03.pdf,BL-2026-5482,2026-05-17,25420.50,Marina Tech Services,1210.50,normal,3
+dev_04.pdf,SI-2026-5991,2026-01-05,28145.60,Mylapore Stationers,3015.60,normal,0
+dev_05.pdf,BL-2026-5200,2026-04-03,8904.00,Sholinganallur IT Rentals,954.00,normal,1
+dev_06.pdf,BL-2026-7646,2026-03-13,4043.20,Adyar Print House,433.20,normal,2
+dev_07.pdf,BL-2026-5840,2026-08-26,47344.50,Anna Nagar Catering,2254.50,normal,3
+dev_08.pdf,SI-2026-1938,2026-09-26,127487.20,Chromepet Textiles,19447.20,normal,0
+dev_09.pdf,SI-2026-7821,2026-04-11,95065.60,Velachery Electricals,10185.60,normal,1
+dev_10.pdf,,2026-03-03,35752.50,Porur Auto Parts,1702.50,missing_invoice_no,2
+dev_11.pdf,BL-2026-9211,2026-06-12,43207.50,Royapettah Medical Supplies,2057.50,two_totals,3
+dev_12.pdf,SI-2026-7284,2026-01-27,9038.40,Nilgiri Packaging Co,968.40,scanned,0

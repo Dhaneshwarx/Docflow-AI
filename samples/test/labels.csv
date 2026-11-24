@@ -1,0 +1,9 @@
+file,invoice_no,date,total,supplier,tax,kind,template
+test_01.pdf,SI-2026-7783,2026-07-29,18356.80,Porur Auto Parts,1966.80,normal,1
+test_02.pdf,BL-2026-8668,2026-04-09,102955.00,Royapettah Medical Supplies,15705.00,normal,2
+test_03.pdf,SI-2026-4538,2026-01-24,27226.50,Nilgiri Packaging Co,1296.50,normal,3
+test_04.pdf,INV-2026-3344,2026-08-12,45584.00,Besant Cleaning Services,4884.00,normal,0
+test_05.pdf,BL-2026-3288,2026-07-16,29736.00,Vadapalani Event Rentals,1416.00,normal,1
+test_06.pdf,,2026-07-19,176176.00,Coromandel Logistics LLP,18876.00,missing_invoice_no,2
+test_07.pdf,SI-2026-2290,2026-08-14,61454.40,Egmore Furniture Works,9374.40,two_totals,3
+test_08.pdf,INV-2026-3176,2026-10-17,19443.20,Thiruvanmiyur Water Co,2083.20,scanned,0

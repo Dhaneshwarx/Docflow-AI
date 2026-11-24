@@ -3,7 +3,8 @@
 Each field comes back with:
     value        the cleaned value (ISO date, amount with 2 decimals) or None
     page         page number where it was found
-    source_line  the exact line of PDF text it came from (the evidence)
+    source_line  the exact line of PDF text it came from (the evidence);
+                 for tax split into CGST + SGST, both lines joined with " | "
     status       "found" | "ambiguous" | "missing"
 
 Scanned (image-only) PDFs are not guessed: every field is "missing" and
@@ -20,7 +21,7 @@ from decimal import Decimal
 
 from app.pdf_text import classify, read_pages
 
-FIELDS = ("invoice_no", "date", "total")
+FIELDS = ("invoice_no", "date", "total", "supplier", "tax")
 
 
 @dataclass
@@ -54,6 +55,15 @@ AMOUNT = r"(?:Rs\.?|INR|₹)?\s*([\d,]+\.\d{2})\s*$"
 # Case-sensitive on purpose so "Subtotal" never matches "Total".
 STRONG_TOTAL_RE = re.compile(r"(?:Grand Total|Total Amount|Amount Payable|Total \(INR\)|Net Payable)\s*:?\s*" + AMOUNT)
 WEAK_TOTAL_RE = re.compile(r"(?<![A-Za-z])Total\s*:?\s*" + AMOUNT)
+
+
+# ---------- supplier ----------
+FROM_RE = re.compile(r"\bFrom\s*:\s*(.+)", re.IGNORECASE)
+TITLE_WORDS = {"INVOICE", "TAX INVOICE", "BILL", "BILL OF SUPPLY", "RECEIPT"}
+
+# ---------- tax ----------
+# "GST @ 18% 1,234.00", "CGST @ 9% 617.00". \b stops "GSTIN" from matching.
+TAX_RE = re.compile(r"\b(CGST|SGST|IGST|GST)\b\s*(?:@\s*[\d.]+\s*%)?\s*:?\s*" + AMOUNT)
 
 
 def parse_date(text):
@@ -122,6 +132,53 @@ def find_total(pages):
     return _decide(_search(pages, WEAK_TOTAL_RE, lambda m: parse_amount(m.group(1))))
 
 
+def find_supplier(pages):
+    lines = pages[0].lines
+    # Rule 1: a "From:" label. Cut off anything after it on the same line,
+    # e.g. "From: Marina Tech Services Invoice No: BL-1" -> "Marina Tech Services".
+    for line in lines:
+        m = FROM_RE.search(line)
+        if m:
+            name = m.group(1)
+            cut = INV_NO_RE.search(name)
+            if cut:
+                name = name[:cut.start()]
+            name = name.strip(" ,|")
+            if name:
+                return FieldResult(name, pages[0].page_no, line, "found")
+    # Rule 2: the line just above the address/GSTIN line is the seller's name.
+    for i, line in enumerate(lines[1:], start=1):
+        if "GSTIN" in line.upper():
+            name = lines[i - 1].strip()
+            if name.upper() not in TITLE_WORDS:
+                return FieldResult(name, pages[0].page_no, lines[i - 1], "found")
+    # Fallback: first line that is not a title. Only a guess, so a person checks it.
+    for line in lines[:5]:
+        if line.upper() not in TITLE_WORDS and ":" not in line:
+            return FieldResult(line, pages[0].page_no, line, "ambiguous")
+    return FieldResult()
+
+
+def find_tax(pages):
+    hits = []  # (kind, amount, page, line)
+    for p in pages:
+        for line in p.lines:
+            m = TAX_RE.search(line)
+            if m:
+                hits.append((m.group(1).upper(), Decimal(m.group(2).replace(",", "")), p.page_no, line))
+    if not hits:
+        return FieldResult()
+    kinds = sorted({h[0] for h in hits})
+    value = f"{sum(h[1] for h in hits):.2f}"
+    evidence = " | ".join(h[3] for h in hits)
+    # One clean pattern = found: a single GST line, a single IGST line, or one CGST + one SGST pair.
+    clean = (
+        (kinds in (["GST"], ["IGST"]) and len(hits) == 1)
+        or (kinds == ["CGST", "SGST"] and len(hits) == 2)
+    )
+    return FieldResult(value, hits[0][2], evidence, "found" if clean else "ambiguous")
+
+
 def extract(path):
     """Extract all fields from one PDF. Returns a plain dict (JSON-ready)."""
     pages = read_pages(path)
@@ -135,6 +192,8 @@ def extract(path):
             "invoice_no": find_invoice_no(pages),
             "date": find_date(pages),
             "total": find_total(pages),
+            "supplier": find_supplier(pages),
+            "tax": find_tax(pages),
         }
     for name, result in fields.items():
         if result.status != "found":

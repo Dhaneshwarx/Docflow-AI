@@ -41,7 +41,7 @@ def main(set_name):
             correct += ok
             if got["status"] == "found":
                 evidence_total += 1
-                evidence_ok += got["source_line"] in pdf_lines
+                evidence_ok += all(part in pdf_lines for part in got["source_line"].split(" | "))
             if not ok:
                 problems.append(f"  {row['file']:12} {name:10} expected={expected!r:16} got={got['value']!r} ({got['status']})")
 

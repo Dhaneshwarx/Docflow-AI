@@ -36,7 +36,7 @@ def test_parse_amount(text, expected):
 
 
 @pytest.mark.parametrize("row", TYPED, ids=lambda r: r["file"])
-@pytest.mark.parametrize("field", ["invoice_no", "date", "total"])
+@pytest.mark.parametrize("field", ["invoice_no", "date", "total", "supplier", "tax"])
 def test_dev_field_matches_label(row, field):
     got = extract(DEV / row["file"])["fields"][field]
     if row[field]:
@@ -64,3 +64,16 @@ def test_scanned_is_flagged_not_guessed():
 def test_missing_invoice_no_is_flagged():
     row = next(r for r in labels() if r["kind"] == "missing_invoice_no")
     assert "invoice_no_missing" in extract(DEV / row["file"])["flags"]
+
+
+def test_split_gst_is_summed_with_both_lines_as_evidence():
+    row = next(r for r in TYPED if r["template"] == "1")
+    got = extract(DEV / row["file"])["fields"]["tax"]
+    assert got["value"] == row["tax"]
+    assert "CGST" in got["source_line"] and "SGST" in got["source_line"]
+
+
+def test_gstin_line_is_not_read_as_tax():
+    row = next(r for r in TYPED if r["template"] in ("0", "2"))
+    got = extract(DEV / row["file"])["fields"]["tax"]
+    assert "GSTIN" not in got["source_line"]

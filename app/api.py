@@ -10,12 +10,19 @@ import os
 import tempfile
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import RedirectResponse
 
 from app.extract import extract
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB is plenty for an invoice
 
 app = FastAPI(title="DocFlow AI", version="0.1.0")
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    """Opening the bare address shows the interactive docs instead of a 404."""
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")

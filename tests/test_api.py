@@ -66,3 +66,9 @@ def test_damaged_pdf_gives_422(tmp_path):
 
 def test_missing_file_field_gives_422():
     assert client.post("/extract").status_code == 422
+
+
+def test_root_redirects_to_docs():
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307)
+    assert r.headers["location"] == "/docs"

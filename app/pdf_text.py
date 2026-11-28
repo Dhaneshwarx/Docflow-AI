@@ -8,7 +8,7 @@ Usage (from the project root):
     python -m app.pdf_text samples/dev
 """
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pdfplumber
@@ -22,6 +22,9 @@ class PageText:
     page_no: int          # 1-based, as a person would count pages
     text: str
     lines: list[str]
+    # Each word with its position: {"text", "x0", "top"}. Used to read a value
+    # printed under its label in a table header (column layout).
+    words: list[dict] = field(default_factory=list)
 
 
 def read_pages(path):
@@ -34,7 +37,8 @@ def read_pages(path):
         for i, page in enumerate(pdf.pages, start=1):
             text = page.extract_text() or ""
             lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-            pages.append(PageText(page_no=i, text=text, lines=lines))
+            words = [{"text": w["text"], "x0": w["x0"], "top": w["top"]} for w in page.extract_words()]
+            pages.append(PageText(page_no=i, text=text, lines=lines, words=words))
     return pages
 
 

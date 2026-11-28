@@ -1,0 +1,7 @@
+file,invoice_no,date,total,supplier,tax,kind,template,pattern
+unseen_01.pdf,SPM/2026/0412,2026-11-03,21504.00,Saidapet Paper Mills,2304.00,normal,u1,labels above values; 'Invoice Total'; due date present
+unseen_02.pdf,EMS-77120,2026-11-25,15930.00,Ennore Marine Supplies,2430.00,normal,u2,'Sold By:'; ordinal word date; 'Net Amount'; 'Rs. x/-' with no paise
+unseen_03.pdf,BLR-4471,2026-10-14,29500.00,Hosur Data Systems,4500.00,normal,u3,IGST; supplier only in 'For <name>' signature; 'INR' prefix
+unseen_04.pdf,KLI-2026-118,2026-09-18,33600.00,Kilpauk Lab Instruments,3600.00,normal,u4,2 pages; totals on page 2; 'Total' vs 'Balance Due' after advance
+unseen_05.pdf,2026/INV/0457,2026-11-02,29500.00,Alwarpet Design Studio,4500.00,normal,u5,"'Nov 2, 2026' date; slash invoice no; 'Invoice Total'"
+unseen_06.pdf,PLG-3390,2026-06-05,26880.00,Pallavaram Leather Goods,2880.00,normal,u6,PO date before invoice date; both labelled with 'Date'

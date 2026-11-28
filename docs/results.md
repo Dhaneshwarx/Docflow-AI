@@ -11,3 +11,8 @@ Fields: invoice_no, date, total, supplier, tax.
 Caveat: the test invoices come from the same generator and the same 4 layouts as dev,
 so this shows the rules work, not that they generalise. Next: add invoices with layouts
 the rules have never seen before trusting the score.
+
+## Unseen layouts — baseline before fixes (28 Nov 2026)
+6 invoices in new layouts (`samples/unseen`, made by `scripts/make_unseen.py`), rules from a1e7fbf unchanged.
+Fields correct: 22/30 (73%). Evidence for "found" values: 24/24. Main gaps: labels above values,
+"Invoice #", written dates, "Net Amount ... /-", "Sold By:", signature-only supplier, PO date chosen over invoice date.

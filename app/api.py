@@ -1,6 +1,10 @@
 """DocFlow HTTP API.
 
-n8n (or any client) uploads a PDF to POST /extract and gets the fields back as JSON.
+n8n (or any client) uploads a PDF and gets the fields back as JSON.
+
+    POST /extract              extract only, nothing is stored
+    POST /invoices             extract and save for human review (returns invoice_id)
+    GET  /invoices/{id}        read one saved invoice
 
 Run from the project root:
     python -m uvicorn app.api:app --port 8000
@@ -8,15 +12,17 @@ Then open http://127.0.0.1:8000/docs to try it in the browser.
 """
 import os
 import tempfile
+from contextlib import closing
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import RedirectResponse
 
+from app.db import connect, get_invoice, save_extraction
 from app.extract import extract
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB is plenty for an invoice
 
-app = FastAPI(title="DocFlow AI", version="0.1.0")
+app = FastAPI(title="DocFlow AI", version="0.5.0")
 
 
 @app.get("/", include_in_schema=False)
@@ -31,9 +37,8 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/extract")
-async def extract_invoice(file: UploadFile = File(...)):
-    """Upload one invoice PDF; get invoice_no, date, total, supplier, tax with evidence."""
+async def _extract_upload(file: UploadFile):
+    """Check the uploaded file, run the extraction rules, return the result dict."""
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty file.")
@@ -58,3 +63,29 @@ async def extract_invoice(file: UploadFile = File(...)):
 
     result["file"] = file.filename  # report the user's file name, not the temp path
     return result
+
+
+@app.post("/extract")
+async def extract_invoice(file: UploadFile = File(...)):
+    """Upload one invoice PDF; get invoice_no, date, total, supplier, tax with evidence. Nothing is stored."""
+    return await _extract_upload(file)
+
+
+@app.post("/invoices", status_code=201)
+async def create_invoice(file: UploadFile = File(...)):
+    """Upload one invoice PDF; extract it and save it as 'pending_review'. Returns the saved invoice."""
+    result = await _extract_upload(file)
+    # closing() makes sure the database connection is closed when the block ends.
+    with closing(connect()) as conn:
+        invoice_id = save_extraction(conn, result)
+        return get_invoice(conn, invoice_id)
+
+
+@app.get("/invoices/{invoice_id}")
+def read_invoice(invoice_id: int):
+    """Read one saved invoice: extracted values, evidence, review status and final values."""
+    with closing(connect()) as conn:
+        invoice = get_invoice(conn, invoice_id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    return invoice

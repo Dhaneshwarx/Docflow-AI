@@ -5,6 +5,7 @@ n8n (or any client) uploads a PDF and gets the fields back as JSON.
     POST /extract              extract only, nothing is stored
     POST /invoices             extract and save for human review (returns invoice_id)
     GET  /invoices/{id}        read one saved invoice
+    POST /invoices/{id}/review approve (with optional corrections) or reject (with a reason)
 
 Run from the project root:
     python -m uvicorn app.api:app --port 8000
@@ -13,16 +14,27 @@ Then open http://127.0.0.1:8000/docs to try it in the browser.
 import os
 import tempfile
 from contextlib import closing
+from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 
-from app.db import connect, get_invoice, save_extraction
+from app.db import connect, get_invoice, save_extraction, save_review
 from app.extract import extract
+from app.review import check_review
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB is plenty for an invoice
 
 app = FastAPI(title="DocFlow AI", version="0.5.0")
+
+
+class ReviewIn(BaseModel):
+    """What a reviewer sends. Example: {"decision": "approve", "fields": {"total": "13,971.20"}}"""
+
+    decision: Literal["approve", "reject"]
+    fields: dict[str, str | None] = Field(default_factory=dict)  # corrections; blank = keep extracted value
+    note: str | None = None
 
 
 @app.get("/", include_in_schema=False)
@@ -89,3 +101,23 @@ def read_invoice(invoice_id: int):
     if invoice is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
     return invoice
+
+
+@app.post("/invoices/{invoice_id}/review")
+def review_invoice(invoice_id: int, review: ReviewIn):
+    """Approve (optionally correcting fields) or reject (with a reason). Each invoice can be reviewed once."""
+    with closing(connect()) as conn:
+        invoice = get_invoice(conn, invoice_id)
+        if invoice is None:
+            raise HTTPException(status_code=404, detail="Invoice not found.")
+        if invoice["status"] != "pending_review":
+            raise HTTPException(
+                status_code=409, detail=f"Invoice is already {invoice['status']}; it cannot be reviewed again."
+            )
+        final_values, errors = check_review(invoice["fields"], review.decision, review.fields, review.note)
+        if errors:
+            raise HTTPException(status_code=422, detail=errors)
+        if not save_review(conn, invoice_id, review.decision, final_values, review.note):
+            raise HTTPException(status_code=409, detail="Invoice was reviewed by someone else just now.")
+        return get_invoice(conn, invoice_id)
+

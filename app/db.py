@@ -94,5 +94,32 @@ def get_invoice(conn, invoice_id):
         "status": row["status"],
         "reviewed_at": row["reviewed_at"],
         "review_note": row["review_note"],
-        "fields": {r["name"]: {k: r[k] for k in r.keys() if k != "name"} for r in rows},
+        "fields": {
+            r["name"]: {
+                **{k: r[k] for k in r.keys() if k != "name"},
+                # True when a reviewer changed what the rules extracted
+                "corrected": r["final_value"] is not None and r["final_value"] != r["extracted_value"],
+            }
+            for r in rows
+        },
     }
+
+
+def save_review(conn, invoice_id, decision, final_values, note):
+    """Record a person's decision. Returns False if the invoice was no longer waiting for review."""
+    status = "approved" if decision == "approve" else "rejected"
+    with conn:
+        # "AND status = 'pending_review'" makes the check and the change one single step:
+        # if two reviews arrive at the same moment, only the first one can match.
+        cur = conn.execute(
+            "UPDATE invoices SET status = ?, reviewed_at = ?, review_note = ?"
+            " WHERE id = ? AND status = 'pending_review'",
+            (status, now(), (note or "").strip() or None, invoice_id),
+        )
+        if cur.rowcount != 1:
+            return False
+        conn.executemany(
+            "UPDATE fields SET final_value = ? WHERE invoice_id = ? AND name = ?",
+            [(value, invoice_id, name) for name, value in final_values.items()],
+        )
+    return True

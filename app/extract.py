@@ -49,6 +49,8 @@ OTHER_DATE_RE = re.compile(r"\b(?:PO|Order|Due|Delivery|Shipping|Supply|Payment)
 MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*"
 DATE_FORMATS = [
     (re.compile(r"\b(\d{1,2}/\d{1,2}/\d{4})\b"), ["%d/%m/%Y"]),            # 24/11/2026 (Indian day-first)
+    (re.compile(r"\b(\d{1,2}-\d{1,2}-\d{4})\b"), ["%d-%m-%Y"]),            # 24-11-2026
+    (re.compile(r"\b(\d{1,2}\.\d{1,2}\.\d{4})\b"), ["%d.%m.%Y"]),        # 24.11.2026
     (re.compile(r"\b(\d{1,2}-[A-Za-z]{3}-\d{4})\b"), ["%d-%b-%Y"]),         # 24-Nov-2026
     (re.compile(r"\b(\d{4}-\d{2}-\d{2})\b"), ["%Y-%m-%d"]),                 # 2026-11-24
     (re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({MONTHS}),?\s+(\d{{4}})\b"), None),  # 25th November 2026

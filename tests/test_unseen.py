@@ -23,6 +23,10 @@ def fields(template):
     ("Date of Issue: 25th November 2026", "2026-11-25"),
     ("Date: Nov 2, 2026", "2026-11-02"),
     ("1st Sept 2026", "2026-09-01"),
+    ("Date: 15-02-2026", "2026-02-15"),       # dashes, day first (found in the v0.5 review test)
+    ("Dated 15.02.2026", "2026-02-15"),       # dots, day first
+    ("31-02-2026", None),                     # 31 February does not exist
+    ("2026-02-15", "2026-02-15"),             # ISO still wins over the new patterns
 ])
 def test_written_dates(text, expected):
     assert parse_date(text) == expected

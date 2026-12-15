@@ -132,3 +132,11 @@ def test_database_accepts_only_one_review(tmp_path):
 ])
 def test_clean_amount(text, expected):
     assert clean_amount(text) == expected
+
+
+def test_reviewer_can_type_dates_with_dashes_or_dots(client):
+    for typed in ("05-10-2026", "05.10.2026"):
+        inv = create(client)
+        r = review(client, inv["invoice_id"], decision="approve", fields={"date": typed})
+        assert r.status_code == 200, r.text
+        assert r.json()["fields"]["date"]["final_value"] == "2026-10-05"

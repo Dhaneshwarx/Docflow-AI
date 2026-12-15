@@ -11,6 +11,9 @@ n8n (or any client) uploads a PDF and gets the fields back as JSON.
     GET  /queue/next           the invoice that has waited longest for review
     GET  /stats                counts by status + how often reviewers corrected each field
 
+Optional AI help: set DOCFLOW_AI_MODEL (e.g. "llama3.2:3b") and Ollama fills fields the rules
+missed, as verified "suggested" values (see app/llm.py).
+
 Run from the project root:
     python -m uvicorn app.api:app --port 8000
 Then open http://127.0.0.1:8000/docs to try it in the browser.
@@ -26,8 +29,10 @@ from pydantic import BaseModel, Field
 
 from app.db import (connect, find_duplicates, get_invoice, list_invoices, oldest_pending, review_stats,
                     save_extraction, save_review)
+from app import llm
 from app.export import approved_rows, to_csv
 from app.extract import extract
+from app.pdf_text import read_pages
 from app.review import check_review
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB is plenty for an invoice
@@ -76,6 +81,11 @@ async def _extract_upload(file: UploadFile):
             result = extract(tmp.name)
         except Exception:
             raise HTTPException(status_code=422, detail="Could not read this PDF (damaged or encrypted?).")
+        model = os.environ.get("DOCFLOW_AI_MODEL")
+        if model:
+            # Off unless switched on. Only fields the rules missed are asked about, and every
+            # suggestion must quote a real line of this PDF (see app/llm.py).
+            llm.ai_fill(result, read_pages(tmp.name), model)
     finally:
         os.unlink(tmp.name)
 

@@ -21,7 +21,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from app.db import connect, get_invoice, save_extraction, save_review
+from app.db import connect, find_duplicates, get_invoice, save_extraction, save_review
 from app.export import approved_rows, to_csv
 from app.extract import extract
 from app.review import check_review
@@ -91,6 +91,10 @@ async def create_invoice(file: UploadFile = File(...)):
     result = await _extract_upload(file)
     # closing() makes sure the database connection is closed when the block ends.
     with closing(connect()) as conn:
+        # Same supplier + invoice number already uploaded (and not rejected)? Flag it for the reviewer.
+        fields = result["fields"]
+        for other_id in find_duplicates(conn, fields["invoice_no"]["value"], fields["supplier"]["value"]):
+            result["flags"].append(f"possible_duplicate_of_{other_id}")
         invoice_id = save_extraction(conn, result)
         return get_invoice(conn, invoice_id)
 
@@ -119,6 +123,14 @@ def review_invoice(invoice_id: int, review: ReviewIn):
         final_values, errors = check_review(invoice["fields"], review.decision, review.fields, review.note)
         if errors:
             raise HTTPException(status_code=422, detail=errors)
+        if review.decision == "approve":
+            # Never approve the same supplier + invoice number twice: that is how invoices get paid twice.
+            approved = find_duplicates(conn, final_values["invoice_no"], final_values["supplier"],
+                                       exclude_id=invoice_id, statuses=("approved",))
+            if approved:
+                raise HTTPException(status_code=422, detail=[
+                    f"invoice_no: {final_values['invoice_no']} from {final_values['supplier']} is already "
+                    f"approved as invoice #{approved[0]} (duplicate) - reject this one instead"])
         if not save_review(conn, invoice_id, review.decision, final_values, review.note):
             raise HTTPException(status_code=409, detail="Invoice was reviewed by someone else just now.")
         return get_invoice(conn, invoice_id)

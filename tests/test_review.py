@@ -135,8 +135,9 @@ def test_clean_amount(text, expected):
 
 
 def test_reviewer_can_type_dates_with_dashes_or_dots(client):
-    for typed in ("05-10-2026", "05.10.2026"):
-        inv = create(client)
+    # two different invoices: approving the same one twice would (rightly) be blocked as a duplicate
+    for name, typed in (("dev_01.pdf", "05-10-2026"), ("dev_02.pdf", "05.10.2026")):
+        inv = create(client, name)
         r = review(client, inv["invoice_id"], decision="approve", fields={"date": typed})
         assert r.status_code == 200, r.text
         assert r.json()["fields"]["date"]["final_value"] == "2026-10-05"

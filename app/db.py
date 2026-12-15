@@ -123,3 +123,27 @@ def save_review(conn, invoice_id, decision, final_values, note):
             [(value, invoice_id, name) for name, value in final_values.items()],
         )
     return True
+
+
+DUPLICATE_SQL = """
+SELECT i.id, i.status
+FROM invoices AS i
+JOIN fields   AS n ON n.invoice_id = i.id AND n.name = 'invoice_no'
+JOIN fields   AS s ON s.invoice_id = i.id AND s.name = 'supplier'
+WHERE LOWER(TRIM(COALESCE(n.final_value, n.extracted_value))) = LOWER(TRIM(?))
+  AND LOWER(TRIM(COALESCE(s.final_value, s.extracted_value))) = LOWER(TRIM(?))
+  AND i.id != ?
+ORDER BY i.id
+"""
+
+
+def find_duplicates(conn, invoice_no, supplier, exclude_id=0, statuses=("pending_review", "approved")):
+    """Ids of other invoices with the same invoice number and supplier (case and outer spaces ignored).
+
+    Uses the reviewed value when there is one, otherwise the extracted value.
+    Rejected invoices are ignored by default: rejecting a copy must not block the real one.
+    """
+    if not invoice_no or not supplier:
+        return []
+    rows = conn.execute(DUPLICATE_SQL, (invoice_no, supplier, exclude_id)).fetchall()
+    return [r["id"] for r in rows if r["status"] in statuses]

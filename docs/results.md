@@ -30,3 +30,26 @@ Fixes: column reading for labels-above-values tables; "Invoice #"; written dates
 "For <name> / Authorised Signatory" supplier rules; IGST. 93 tests.
 Caveat: the rules were fixed while looking at `unseen`, so it is no longer an unseen set.
 A fresh set of new layouts is needed for the next honest score.
+
+## Fresh layouts: honest score, rules only (15 Dec 2026)
+8 invoices in new layouts (`samples/fresh`, made by `scripts/make_fresh.py`), scored **once**, rules unchanged
+afterwards. A test (`tests/test_evaluate.py`) pins this baseline, so any later rule change shows up.
+
+| Set | Fields correct | Flagged for a person (safe) | Wrong but marked found (dangerous) | Evidence for "found" values |
+|---|---|---|---|---|
+| fresh (8) | 28/40 (70%) | 10 | 2 | 29/29 |
+
+What the rules miss (flagged, a reviewer fills these in):
+- totals labelled "Total Invoice Value", "Amount Due:", "Total due:" and uppercase "TOTAL" (4)
+- tax written without "@" ("CGST 9%", "GST 18%") or as VAT (3)
+- invoice numbers labelled "No." or "Ref No." (2)
+- a shop name with no GSTIN line below it (found, but only "ambiguous") (1)
+
+The two dangerous errors are both the supplier, caused by text from the left and right halves of the page being
+read as one line: `fresh_01` gave "Invoice No. : SBA/245/26-27", `fresh_07` gave "Nilgiri Tea Traders TAX INVOICE".
+In review the evidence line makes both obvious, but the fix belongs in the rules: use word positions to keep page
+columns apart (as `value_below()` already does for table headers).
+
+Caveat: the same author wrote these layouts knowing how the rules work. Real invoices from other companies would be
+a fairer test.
+

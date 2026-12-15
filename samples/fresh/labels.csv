@@ -1,0 +1,9 @@
+file,invoice_no,date,total,supplier,tax,kind,template,pattern
+fresh_01.pdf,SBA/245/26-27,2026-11-12,59000.00,SRI BALAJI AGENCIES,9000.00,normal,f1,uppercase seller; 'Invoice No. :'; dd-mm-yyyy; 'CGST 9%' without @; 'Total Invoice Value'
+fresh_02.pdf,2026-0091,2026-11-03,49560.00,Lotus Digital Studio,7560.00,normal,f2,"'Bill From:'; 'Invoice #:' digits only; 'November 3, 2026'; 'Amount Due:'"
+fresh_03.pdf,VT-7781,2026-10-02,19320.00,Velachery Traders,920.00,normal,f3,header row with values below; due date present; 'Net Payable'; seller in signature only
+fresh_04.pdf,1043,2026-11-07,2360.00,Ganga Stores,360.00,normal,f4,'No.' and 'Dt.' labels; no GSTIN; uppercase 'TOTAL'; 'GST 18%' without @
+fresh_05.pdf,KE-2026-311,2026-10-21,19145.50,Kumaran Electricals,2920.50,normal,f5,"2 pages, header repeated on page 2; totals on page 2"
+fresh_06.pdf,HI-0425,2026-11-30,21000.00,Horizon Imports LLP,1000.00,normal,f6,'Seller:'; '30 Nov 2026'; VAT instead of GST; 'Total due:'
+fresh_07.pdf,,2026-09-15,7875.00,Nilgiri Tea Traders,375.00,normal,f7,"no invoice number, only a PO number (must stay missing)"
+fresh_08.pdf,KT-2207,2026-12-04,31500.00,Kanchi Textiles,1500.00,normal,f8,invoice number labelled 'Ref No.'; CGST/SGST at 2.5%

@@ -6,6 +6,7 @@ n8n (or any client) uploads a PDF and gets the fields back as JSON.
     POST /invoices             extract and save for human review (returns invoice_id)
     GET  /invoices/{id}        read one saved invoice
     POST /invoices/{id}/review approve (with optional corrections) or reject (with a reason)
+    GET  /export.csv           download approved invoices (final values) as CSV
 
 Run from the project root:
     python -m uvicorn app.api:app --port 8000
@@ -17,10 +18,11 @@ from contextlib import closing
 from typing import Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from app.db import connect, get_invoice, save_extraction, save_review
+from app.export import approved_rows, to_csv
 from app.extract import extract
 from app.review import check_review
 
@@ -121,3 +123,15 @@ def review_invoice(invoice_id: int, review: ReviewIn):
             raise HTTPException(status_code=409, detail="Invoice was reviewed by someone else just now.")
         return get_invoice(conn, invoice_id)
 
+
+@app.get("/export.csv")
+def export_approved():
+    """Download every approved invoice (final values only) as a CSV file. Pending and rejected ones are left out."""
+    with closing(connect()) as conn:
+        rows = approved_rows(conn)
+    # "utf-8-sig" adds a small marker at the start so Excel reads the file as UTF-8 (e.g. the ₹ sign).
+    return Response(
+        content=to_csv(rows).encode("utf-8-sig"),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="docflow_approved.csv"'},
+    )

@@ -1,0 +1,245 @@
+[
+  {
+    "id": "DocflowReviewV05",
+    "name": "DocFlow v0.5 - Review",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "formTitle": "DocFlow - Review an invoice",
+          "formDescription": "Upload one invoice PDF. On the next page you check the extracted values and approve or reject it.",
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "invoice",
+                "fieldType": "file",
+                "requiredField": true,
+                "acceptFileTypes": ".pdf"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.formTrigger",
+        "typeVersion": 2.8,
+        "position": [
+          -640,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0001",
+        "name": "Upload invoice",
+        "webhookId": "526602c5-fc04-4660-9338-b7a0fb871c99"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://host.docker.internal:8000/invoices",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "parameterType": "formBinaryData",
+                "name": "file",
+                "inputDataFieldName": "invoice"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          -416,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0002",
+        "name": "Save for review"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Turns the saved invoice (from POST /invoices) into the HTML table shown on the review page.\n// Every value from the PDF is escaped, so text inside an invoice can never inject HTML into the page.\nconst inv = $input.first().json;\nconst esc = (s) => String(s ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst labels = { invoice_no: 'Invoice number', date: 'Date', total: 'Total', supplier: 'Supplier', tax: 'Tax' };\n\nlet rows = '';\nfor (const [name, label] of Object.entries(labels)) {\n  const f = inv.fields[name];\n  rows += `<tr><td><b>${label}</b></td><td>${esc(f.extracted_value)}</td><td>${esc(f.extracted_status)}</td><td><small>${esc(f.source_line)}</small></td></tr>`;\n}\nconst flags = inv.flags.length ? `<p><b>Flags:</b> ${esc(inv.flags.join(', '))}</p>` : '<p><b>Flags:</b> none</p>';\n\nconst evidence_html =\n  `<p><b>Invoice #${inv.invoice_id}</b> &middot; ${esc(inv.file)}</p>${flags}` +\n  `<table><tr><th>Field</th><th>Extracted</th><th>Status</th><th>Evidence (line in the PDF)</th></tr>${rows}</table>` +\n  `<p>Leave a box empty to keep the extracted value.</p>`;\n\nreturn [{ json: { ...inv, evidence_html } }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -192,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0003",
+        "name": "Build review page"
+      },
+      {
+        "parameters": {
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "Extracted values",
+                "fieldType": "html",
+                "html": "={{ $json.evidence_html }}"
+              },
+              {
+                "fieldLabel": "Invoice number",
+                "placeholder": "={{ $json.fields.invoice_no.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Date",
+                "placeholder": "={{ $json.fields.date.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Total",
+                "placeholder": "={{ $json.fields.total.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Supplier",
+                "placeholder": "={{ $json.fields.supplier.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Tax",
+                "placeholder": "={{ $json.fields.tax.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Decision",
+                "fieldType": "dropdown",
+                "requiredField": true,
+                "fieldOptions": {
+                  "values": [
+                    {
+                      "option": "Approve"
+                    },
+                    {
+                      "option": "Reject"
+                    }
+                  ]
+                }
+              },
+              {
+                "fieldLabel": "Note",
+                "fieldType": "textarea",
+                "placeholder": "Required when rejecting"
+              }
+            ]
+          },
+          "options": {
+            "formTitle": "DocFlow - Review",
+            "buttonLabel": "Submit decision"
+          }
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          32,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0004",
+        "name": "Review page",
+        "webhookId": "b5413e92-523d-4106-a64c-970b91eaa18c"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=http://host.docker.internal:8000/invoices/{{ $('Save for review').first().json.invoice_id }}/review",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ decision: ($json['Decision'] || '').toLowerCase(), note: $json['Note'] || null, fields: { invoice_no: $json['Invoice number'] || '', date: $json['Date'] || '', total: $json['Total'] || '', supplier: $json['Supplier'] || '', tax: $json['Tax'] || '' } }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          256,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0005",
+        "name": "Send decision"
+      },
+      {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "={{ $json.statusCode === 200 ? ($json.body.status === 'approved' ? 'Approved' : 'Rejected') : 'Not saved' }}",
+          "completionMessage": "={{ $json.statusCode === 200 ? 'Invoice ' + $json.body.invoice_id + ' (' + $json.body.file + ') is now ' + $json.body.status + '.' + ($json.body.status === 'approved' ? ' It is included in the CSV export: http://localhost:8000/export.csv' : '') : 'The API refused the review (' + $json.statusCode + '): ' + (Array.isArray($json.body.detail) ? $json.body.detail.map(d => typeof d === 'string' ? d : d.msg).join(' | ') : JSON.stringify($json.body.detail)) + '. Nothing was saved; the invoice is still waiting for review.' }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          480,
+          0
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0006",
+        "name": "Result",
+        "webhookId": "3fb8b6b7-c5b0-4fc3-8671-e8c34f8f2de1"
+      }
+    ],
+    "connections": {
+      "Upload invoice": {
+        "main": [
+          [
+            {
+              "node": "Save for review",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Save for review": {
+        "main": [
+          [
+            {
+              "node": "Build review page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build review page": {
+        "main": [
+          [
+            {
+              "node": "Review page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Review page": {
+        "main": [
+          [
+            {
+              "node": "Send decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send decision": {
+        "main": [
+          [
+            {
+              "node": "Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

@@ -1,7 +1,5 @@
 [
   {
-    "updatedAt": "2026-12-08T18:30:52.023Z",
-    "createdAt": "2026-12-08T18:10:59.632Z",
     "id": "3SE4JlACDtBVI3nZ",
     "name": "Docflow Project",
     "description": null,
@@ -108,35 +106,6 @@
     "meta": null,
     "nodeGroups": [],
     "pinData": {},
-    "versionId": "5cb1380f-88a3-42ad-9ed9-06fc35c642ee",
-    "activeVersionId": null,
-    "versionCounter": 38,
-    "triggerCount": 0,
-    "sourceWorkflowId": null,
-    "tags": [],
-    "shared": [
-      {
-        "updatedAt": "2026-12-08T18:10:59.635Z",
-        "createdAt": "2026-12-08T18:10:59.635Z",
-        "role": "workflow:owner",
-        "workflowId": "3SE4JlACDtBVI3nZ",
-        "projectId": "zWfJjoqyzuolUS01",
-        "project": {
-          "updatedAt": "2026-12-08T17:59:22.987Z",
-          "createdAt": "2026-12-08T17:54:17.157Z",
-          "id": "zWfJjoqyzuolUS01",
-          "name": "Dhaneshwar  E <ddhanesh934@gamil.com>",
-          "type": "personal",
-          "icon": null,
-          "description": null,
-          "customTelemetryTags": [],
-          "creatorId": "02277c7a-3cfb-4dfd-b6a1-64a5f94ba6ea"
-        }
-      }
-    ],
-    "versionMetadata": {
-      "name": null,
-      "description": null
-    }
+    "tags": []
   }
 ]

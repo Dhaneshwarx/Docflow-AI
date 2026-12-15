@@ -147,3 +147,67 @@ def find_duplicates(conn, invoice_no, supplier, exclude_id=0, statuses=("pending
         return []
     rows = conn.execute(DUPLICATE_SQL, (invoice_no, supplier, exclude_id)).fetchall()
     return [r["id"] for r in rows if r["status"] in statuses]
+
+
+FIELD_NAMES = ("invoice_no", "date", "total", "supplier", "tax")
+
+LIST_SQL = """
+SELECT i.id AS invoice_id, i.file_name AS file, i.status, i.uploaded_at, i.reviewed_at, i.flags,
+       MAX(CASE WHEN f.name = 'invoice_no' THEN COALESCE(f.final_value, f.extracted_value) END) AS invoice_no,
+       MAX(CASE WHEN f.name = 'supplier'   THEN COALESCE(f.final_value, f.extracted_value) END) AS supplier,
+       MAX(CASE WHEN f.name = 'total'      THEN COALESCE(f.final_value, f.extracted_value) END) AS total
+FROM invoices AS i
+JOIN fields   AS f ON f.invoice_id = i.id
+WHERE (? IS NULL OR i.status = ?)
+GROUP BY i.id
+ORDER BY i.id DESC
+LIMIT ?
+"""
+
+
+def list_invoices(conn, status=None, limit=100):
+    """Newest first. Shows the reviewed value when there is one, otherwise the extracted value."""
+    rows = conn.execute(LIST_SQL, (status, status, limit)).fetchall()
+    return [{**dict(r), "flags": json.loads(r["flags"])} for r in rows]
+
+
+def oldest_pending(conn):
+    """Id of the invoice that has waited longest for review, or None."""
+    row = conn.execute("SELECT id FROM invoices WHERE status = 'pending_review' ORDER BY id LIMIT 1").fetchone()
+    return row["id"] if row else None
+
+
+STATS_SQL = """
+SELECT f.name,
+       COUNT(*)                                                                   AS approved,
+       SUM(CASE WHEN f.final_value IS NOT f.extracted_value THEN 1 ELSE 0 END)    AS corrected,
+       SUM(CASE WHEN f.extracted_status = 'found'
+                 AND f.final_value IS NOT f.extracted_value THEN 1 ELSE 0 END)    AS found_but_corrected
+FROM fields   AS f
+JOIN invoices AS i ON i.id = f.invoice_id
+WHERE i.status = 'approved'
+GROUP BY f.name
+"""
+
+
+def review_stats(conn):
+    """Invoice counts by status, and per field how often a reviewer had to correct the extracted value.
+
+    found_but_corrected counts the dangerous case: the rules said "found" but were wrong.
+    """
+    counts = {"pending_review": 0, "approved": 0, "rejected": 0}
+    for r in conn.execute("SELECT status, COUNT(*) AS n FROM invoices GROUP BY status"):
+        counts[r["status"]] = r["n"]
+    by_name = {r["name"]: r for r in conn.execute(STATS_SQL)}
+    fields = {}
+    for name in FIELD_NAMES:
+        r = by_name.get(name)
+        approved = r["approved"] if r else 0
+        corrected = r["corrected"] if r else 0
+        fields[name] = {
+            "approved": approved,
+            "corrected": corrected,
+            "found_but_corrected": r["found_but_corrected"] if r else 0,
+            "correction_rate": round(corrected / approved, 3) if approved else 0.0,
+        }
+    return {"invoices": counts, "fields": fields}

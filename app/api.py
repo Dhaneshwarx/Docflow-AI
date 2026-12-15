@@ -7,6 +7,9 @@ n8n (or any client) uploads a PDF and gets the fields back as JSON.
     GET  /invoices/{id}        read one saved invoice
     POST /invoices/{id}/review approve (with optional corrections) or reject (with a reason)
     GET  /export.csv           download approved invoices (final values) as CSV
+    GET  /invoices             list invoices (optionally ?status=pending_review|approved|rejected)
+    GET  /queue/next           the invoice that has waited longest for review
+    GET  /stats                counts by status + how often reviewers corrected each field
 
 Run from the project root:
     python -m uvicorn app.api:app --port 8000
@@ -17,11 +20,12 @@ import tempfile
 from contextlib import closing
 from typing import Literal
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from app.db import connect, find_duplicates, get_invoice, save_extraction, save_review
+from app.db import (connect, find_duplicates, get_invoice, list_invoices, oldest_pending, review_stats,
+                    save_extraction, save_review)
 from app.export import approved_rows, to_csv
 from app.extract import extract
 from app.review import check_review
@@ -147,3 +151,30 @@ def export_approved():
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="docflow_approved.csv"'},
     )
+
+
+@app.get("/invoices")
+def list_all_invoices(
+    status: Literal["pending_review", "approved", "rejected"] | None = None,
+    limit: int = Query(100, ge=1, le=500),
+):
+    """Newest first: id, file, status, times, flags and the main values (reviewed value if there is one)."""
+    with closing(connect()) as conn:
+        return list_invoices(conn, status, limit)
+
+
+@app.get("/queue/next")
+def next_for_review():
+    """The invoice that has waited longest for review. 404 when nothing is waiting."""
+    with closing(connect()) as conn:
+        invoice_id = oldest_pending(conn)
+        if invoice_id is None:
+            raise HTTPException(status_code=404, detail="No invoices are waiting for review.")
+        return get_invoice(conn, invoice_id)
+
+
+@app.get("/stats")
+def stats():
+    """Invoice counts by status, and per field how often reviewers corrected the extracted value."""
+    with closing(connect()) as conn:
+        return review_stats(conn)

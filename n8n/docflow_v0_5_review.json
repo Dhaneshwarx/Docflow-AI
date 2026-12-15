@@ -54,17 +54,18 @@
           0
         ],
         "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0002",
-        "name": "Save for review"
+        "name": "Save for review",
+        "onError": "continueErrorOutput"
       },
       {
         "parameters": {
-          "jsCode": "// Turns the saved invoice (from POST /invoices) into the HTML table shown on the review page.\n// Every value from the PDF is escaped, so text inside an invoice can never inject HTML into the page.\nconst inv = $input.first().json;\nconst esc = (s) => String(s ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst labels = { invoice_no: 'Invoice number', date: 'Date', total: 'Total', supplier: 'Supplier', tax: 'Tax' };\n\nlet rows = '';\nfor (const [name, label] of Object.entries(labels)) {\n  const f = inv.fields[name];\n  rows += `<tr><td><b>${label}</b></td><td>${esc(f.extracted_value)}</td><td>${esc(f.extracted_status)}</td><td><small>${esc(f.source_line)}</small></td></tr>`;\n}\nconst flags = inv.flags.length ? `<p><b>Flags:</b> ${esc(inv.flags.join(', '))}</p>` : '<p><b>Flags:</b> none</p>';\n\nconst evidence_html =\n  `<p><b>Invoice #${inv.invoice_id}</b> &middot; ${esc(inv.file)}</p>${flags}` +\n  `<table><tr><th>Field</th><th>Extracted</th><th>Status</th><th>Evidence (line in the PDF)</th></tr>${rows}</table>` +\n  `<p>Leave a box empty to keep the extracted value.</p>`;\n\nreturn [{ json: { ...inv, evidence_html } }];\n"
+          "jsCode": "// Turns a saved invoice into the HTML table shown on the review page.\n// Works with the plain API answer and with a \"full response\" answer (where the invoice sits in .body).\n// Every value from the PDF is escaped, so text inside an invoice can never inject HTML into the page.\nconst raw = $input.first().json;\nconst inv = raw.body ?? raw;\nconst esc = (s) => String(s ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst labels = { invoice_no: 'Invoice number', date: 'Date', total: 'Total', supplier: 'Supplier', tax: 'Tax' };\n\nlet rows = '';\nfor (const [name, label] of Object.entries(labels)) {\n  const f = inv.fields[name];\n  rows += `<tr><td><b>${label}</b></td><td>${esc(f.extracted_value)}</td><td>${esc(f.extracted_status)}</td><td><small>${esc(f.source_line)}</small></td></tr>`;\n}\nconst flags = inv.flags.length ? `<p><b>Flags:</b> ${esc(inv.flags.join(', '))}</p>` : '<p><b>Flags:</b> none</p>';\nconst status = inv.status === 'pending_review'\n  ? 'waiting for review'\n  : `<b>already ${esc(inv.status)}</b> - it cannot be reviewed again`;\n\nconst evidence_html =\n  `<p><b>Invoice #${inv.invoice_id}</b> &middot; ${esc(inv.file)} &middot; ${status}</p>${flags}` +\n  `<table><tr><th>Field</th><th>Extracted</th><th>Status</th><th>Evidence (line in the PDF)</th></tr>${rows}</table>` +\n  `<p>Leave a box empty to keep the extracted value.</p>`;\n\nreturn [{ json: { ...inv, evidence_html } }];\n"
         },
         "type": "n8n-nodes-base.code",
         "typeVersion": 2,
         "position": [
           -192,
-          0
+          -96
         ],
         "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0003",
         "name": "Build review page"
@@ -129,7 +130,7 @@
         "typeVersion": 2.6,
         "position": [
           32,
-          0
+          -96
         ],
         "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0004",
         "name": "Review page",
@@ -155,27 +156,45 @@
         "typeVersion": 4.5,
         "position": [
           256,
-          0
+          -96
         ],
         "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0005",
-        "name": "Send decision"
+        "name": "Send decision",
+        "onError": "continueErrorOutput"
       },
       {
         "parameters": {
           "operation": "completion",
           "completionTitle": "={{ $json.statusCode === 200 ? ($json.body.status === 'approved' ? 'Approved' : 'Rejected') : 'Not saved' }}",
-          "completionMessage": "={{ $json.statusCode === 200 ? 'Invoice ' + $json.body.invoice_id + ' (' + $json.body.file + ') is now ' + $json.body.status + '.' + ($json.body.status === 'approved' ? ' It is included in the CSV export: http://localhost:8000/export.csv' : '') : 'The API refused the review (' + $json.statusCode + '): ' + (Array.isArray($json.body.detail) ? $json.body.detail.map(d => typeof d === 'string' ? d : d.msg).join(' | ') : JSON.stringify($json.body.detail)) + '. Nothing was saved; the invoice is still waiting for review.' }}",
+          "completionMessage": "={{ $json.statusCode === 200 ? 'Invoice ' + $json.body.invoice_id + ' (' + $json.body.file + ') is now ' + $json.body.status + '.' + ($json.body.status === 'approved' ? ' It is included in the CSV export: http://localhost:8000/export.csv' : '') : 'The API refused the review (' + $json.statusCode + '): ' + (Array.isArray($json.body.detail) ? $json.body.detail.map(d => typeof d === 'string' ? d : d.msg).join(' | ') : (typeof $json.body.detail === 'string' ? $json.body.detail : JSON.stringify($json.body.detail))) + '. Nothing was saved. Invoice #' + $('Save for review').first().json.invoice_id + ' is still waiting: open \"DocFlow - Review queue\" to try again.' }}",
           "options": {}
         },
         "type": "n8n-nodes-base.form",
         "typeVersion": 2.6,
         "position": [
           480,
-          0
+          -192
         ],
         "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0006",
         "name": "Result",
         "webhookId": "3fb8b6b7-c5b0-4fc3-8671-e8c34f8f2de1"
+      },
+      {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "Could not reach DocFlow",
+          "completionMessage": "The invoice could not be saved. Either the DocFlow API is not running, or the file is not a readable PDF. Start it in PowerShell:  cd D:\\docflow; .\\.venv\\Scripts\\python.exe -m uvicorn app.api:app --host 0.0.0.0 --port 8000  - then try again.",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          480,
+          96
+        ],
+        "id": "a1c3e9d0-5b1e-4c55-9f42-0e7d1a6b0007",
+        "name": "API problem",
+        "webhookId": "03566af4-93c8-4473-9407-f3865ed34ac6"
       }
     ],
     "connections": {
@@ -195,6 +214,13 @@
           [
             {
               "node": "Build review page",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "API problem",
               "type": "main",
               "index": 0
             }
@@ -228,6 +254,13 @@
           [
             {
               "node": "Result",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "API problem",
               "type": "main",
               "index": 0
             }

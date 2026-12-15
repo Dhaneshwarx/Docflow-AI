@@ -1,0 +1,340 @@
+[
+  {
+    "id": "DocflowQueueV010",
+    "name": "DocFlow - Review queue",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "formTitle": "DocFlow - Review queue",
+          "formDescription": "Leave the box empty to review the invoice that has waited longest, or type an invoice id.",
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "Invoice id",
+                "placeholder": "empty = next waiting invoice"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.formTrigger",
+        "typeVersion": 2.8,
+        "position": [
+          -640,
+          0
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0001",
+        "name": "Open review queue",
+        "webhookId": "b4ee34df-a76a-4ccb-accb-e6383020ddb0"
+      },
+      {
+        "parameters": {
+          "method": "GET",
+          "url": "={{ String($json['Invoice id'] || '').trim() ? 'http://host.docker.internal:8000/invoices/' + String($json['Invoice id']).trim() : 'http://host.docker.internal:8000/queue/next' }}",
+          "options": {
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          -416,
+          0
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0002",
+        "name": "Get invoice",
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "8403e618-6f44-494f-a3df-622065540e94",
+                "leftValue": "={{ $json.statusCode }}",
+                "rightValue": 200,
+                "operator": {
+                  "type": "number",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          -192,
+          0
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0003",
+        "name": "Found?"
+      },
+      {
+        "parameters": {
+          "jsCode": "// Turns a saved invoice into the HTML table shown on the review page.\n// Works with the plain API answer and with a \"full response\" answer (where the invoice sits in .body).\n// Every value from the PDF is escaped, so text inside an invoice can never inject HTML into the page.\nconst raw = $input.first().json;\nconst inv = raw.body ?? raw;\nconst esc = (s) => String(s ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst labels = { invoice_no: 'Invoice number', date: 'Date', total: 'Total', supplier: 'Supplier', tax: 'Tax' };\n\nlet rows = '';\nfor (const [name, label] of Object.entries(labels)) {\n  const f = inv.fields[name];\n  rows += `<tr><td><b>${label}</b></td><td>${esc(f.extracted_value)}</td><td>${esc(f.extracted_status)}</td><td><small>${esc(f.source_line)}</small></td></tr>`;\n}\nconst flags = inv.flags.length ? `<p><b>Flags:</b> ${esc(inv.flags.join(', '))}</p>` : '<p><b>Flags:</b> none</p>';\nconst status = inv.status === 'pending_review'\n  ? 'waiting for review'\n  : `<b>already ${esc(inv.status)}</b> - it cannot be reviewed again`;\n\nconst evidence_html =\n  `<p><b>Invoice #${inv.invoice_id}</b> &middot; ${esc(inv.file)} &middot; ${status}</p>${flags}` +\n  `<table><tr><th>Field</th><th>Extracted</th><th>Status</th><th>Evidence (line in the PDF)</th></tr>${rows}</table>` +\n  `<p>Leave a box empty to keep the extracted value.</p>`;\n\nreturn [{ json: { ...inv, evidence_html } }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          32,
+          -96
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0004",
+        "name": "Build review page"
+      },
+      {
+        "parameters": {
+          "formFields": {
+            "values": [
+              {
+                "fieldLabel": "Extracted values",
+                "fieldType": "html",
+                "html": "={{ $json.evidence_html }}"
+              },
+              {
+                "fieldLabel": "Invoice number",
+                "placeholder": "={{ $json.fields.invoice_no.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Date",
+                "placeholder": "={{ $json.fields.date.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Total",
+                "placeholder": "={{ $json.fields.total.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Supplier",
+                "placeholder": "={{ $json.fields.supplier.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Tax",
+                "placeholder": "={{ $json.fields.tax.extracted_value || 'not found - type it here' }}"
+              },
+              {
+                "fieldLabel": "Decision",
+                "fieldType": "dropdown",
+                "requiredField": true,
+                "fieldOptions": {
+                  "values": [
+                    {
+                      "option": "Approve"
+                    },
+                    {
+                      "option": "Reject"
+                    }
+                  ]
+                }
+              },
+              {
+                "fieldLabel": "Note",
+                "fieldType": "textarea",
+                "placeholder": "Required when rejecting"
+              }
+            ]
+          },
+          "options": {
+            "formTitle": "DocFlow - Review",
+            "buttonLabel": "Submit decision"
+          }
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          256,
+          -96
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0005",
+        "name": "Review page",
+        "webhookId": "bac0897c-d33c-4fd7-9c25-8deeae11c774"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=http://host.docker.internal:8000/invoices/{{ $('Build review page').first().json.invoice_id }}/review",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ decision: ($json['Decision'] || '').toLowerCase(), note: $json['Note'] || null, fields: { invoice_no: $json['Invoice number'] || '', date: $json['Date'] || '', total: $json['Total'] || '', supplier: $json['Supplier'] || '', tax: $json['Tax'] || '' } }) }}",
+          "options": {
+            "response": {
+              "response": {
+                "fullResponse": true,
+                "neverError": true
+              }
+            }
+          }
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          480,
+          -96
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0006",
+        "name": "Send decision",
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "={{ $json.statusCode === 200 ? ($json.body.status === 'approved' ? 'Approved' : 'Rejected') : 'Not saved' }}",
+          "completionMessage": "={{ $json.statusCode === 200 ? 'Invoice ' + $json.body.invoice_id + ' (' + $json.body.file + ') is now ' + $json.body.status + '.' + ($json.body.status === 'approved' ? ' It is included in the CSV export: http://localhost:8000/export.csv' : '') : 'The API refused the review (' + $json.statusCode + '): ' + (Array.isArray($json.body.detail) ? $json.body.detail.map(d => typeof d === 'string' ? d : d.msg).join(' | ') : (typeof $json.body.detail === 'string' ? $json.body.detail : JSON.stringify($json.body.detail))) + '. Nothing was saved. Invoice #' + $('Build review page').first().json.invoice_id + ' is still waiting: open \"DocFlow - Review queue\" to try again.' }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          704,
+          -192
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0007",
+        "name": "Result",
+        "webhookId": "866cad9f-b4a2-45d5-b4e3-4f295a7b737f"
+      },
+      {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "Nothing to review",
+          "completionMessage": "={{ $json.body && $json.body.detail ? (Array.isArray($json.body.detail) ? $json.body.detail.map(d => typeof d === 'string' ? d : d.msg).join(' | ') : (typeof $json.body.detail === 'string' ? $json.body.detail : JSON.stringify($json.body.detail))) : 'The API answered ' + $json.statusCode }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          32,
+          96
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0008",
+        "name": "Nothing to review",
+        "webhookId": "cb63ad64-f0f1-4566-8dde-5be98193f6fc"
+      },
+      {
+        "parameters": {
+          "operation": "completion",
+          "completionTitle": "Could not reach DocFlow",
+          "completionMessage": "The DocFlow API is not running. Start it in PowerShell:  cd D:\\docflow; .\\.venv\\Scripts\\python.exe -m uvicorn app.api:app --host 0.0.0.0 --port 8000  - then try again.",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.form",
+        "typeVersion": 2.6,
+        "position": [
+          704,
+          96
+        ],
+        "id": "b7d2f0a1-6c2f-4d66-8e53-1f8e2b7c0009",
+        "name": "API problem",
+        "webhookId": "a491c549-3074-4375-b95f-638baffed575"
+      }
+    ],
+    "connections": {
+      "Open review queue": {
+        "main": [
+          [
+            {
+              "node": "Get invoice",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get invoice": {
+        "main": [
+          [
+            {
+              "node": "Found?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "API problem",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Found?": {
+        "main": [
+          [
+            {
+              "node": "Build review page",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Nothing to review",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build review page": {
+        "main": [
+          [
+            {
+              "node": "Review page",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Review page": {
+        "main": [
+          [
+            {
+              "node": "Send decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send decision": {
+        "main": [
+          [
+            {
+              "node": "Result",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "API problem",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

@@ -37,7 +37,7 @@
 
 Stop the API, then start it with a local model (Ollama app running):
 ```
-$env:DOCFLOW_AI_MODEL = "llama3.2:3b"
+$env:DOCFLOW_AI_MODEL = "qwen3.5:4b"
 cd D:\docflow; .\.venv\Scripts\python.exe -m uvicorn app.api:app --host 0.0.0.0 --port 8000
 ```
 Upload `samples\fresh\fresh_02.pdf`: if the model finds the total and quotes a real line, the review page shows it with status `suggested`. Results of the full comparison: `docs/ai_results.md`.

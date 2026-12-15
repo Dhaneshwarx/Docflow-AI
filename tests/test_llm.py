@@ -84,7 +84,7 @@ def test_scanned_invoices_are_not_sent_to_the_model():
     def ask(*args):
         raise AssertionError("must not be called")
     result = run(SAMPLES / "dev" / "dev_12.pdf", ask)
-    assert result["ai"]["asked"] == ["invoice_no", "date", "total", "supplier", "tax"]
+    assert result["ai"]["asked"] == [] and result["ai"]["skipped"] == "scanned"
     assert all(f["status"] == "missing" for f in result["fields"].values())
 
 
@@ -152,3 +152,12 @@ def test_experiment_rejects_a_model_that_adds_wrong_values(tmp_path):
 def test_experiment_explains_when_ollama_is_not_running(capsys):
     assert ai_experiment.main(["--url", "http://127.0.0.1:9"]) == 2
     assert "Ollama is not reachable" in capsys.readouterr().out
+
+
+def test_experiment_reports_scanned_invoices_as_skipped():
+    def ask(*args):
+        return json.dumps({})
+    rows = ai_experiment.run("fake-model", ["dev"], ask=ask)
+    log = rows[0]["log"]
+    assert log["asked"] == 1                          # only dev_10's missing invoice number was sent
+    assert any("dev_12.pdf: scanned document, not sent" in d for d in log["details"])

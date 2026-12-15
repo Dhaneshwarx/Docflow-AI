@@ -8,7 +8,7 @@ Everything here matches the code and the measured results in this repository. Pr
 
 ## 30-second pitch
 
-"DocFlow AI is a local invoice-processing pipeline. A rule engine in Python extracts the invoice number, date, total, supplier and tax from a PDF, and every value comes with the exact line of the PDF it came from. An n8n form shows a reviewer those values with their evidence; the reviewer corrects anything wrong and approves or rejects. A FastAPI service validates every decision, blocks duplicates and saves both the original and the corrected values in SQLite, and approved invoices export to CSV. On new layouts it was never tuned on, it gets 70% of fields right automatically and sends the rest to the reviewer instead of guessing."
+"DocFlow AI is a local invoice-processing pipeline. A rule engine in Python extracts the invoice number, date, total, supplier and tax from a PDF, and every value comes with the exact line of the PDF it came from. An n8n form shows a reviewer those values with their evidence; the reviewer corrects anything wrong and approves or rejects. A FastAPI service validates every decision, blocks duplicates and saves both the original and the corrected values in SQLite, and approved invoices export to CSV. On new layouts it was never tuned on, the rules get 70% of fields right and send the rest to the reviewer instead of guessing; adding a small local model only for those gaps raised it to 92.5% without adding a single wrong value."
 
 ## 2-minute walkthrough
 
@@ -18,7 +18,7 @@ Everything here matches the code and the measured results in this repository. Pr
 4. **Review.** n8n runs in Docker and calls the FastAPI service. The review page shows an evidence table; blank boxes keep the extracted value. The API rejects bad input (impossible dates, tax bigger than the total, rejections without a reason) and allows only one review per invoice.
 5. **Data.** SQLite with two tables: one row per invoice, five rows per invoice for fields, keeping the extracted and the final value. That gives an audit trail and a `/stats` page showing how often reviewers corrected each field.
 6. **Measurement.** 201 automated tests. 100% on the sets the rules were developed on, but I also built sets of new layouts. The first one exposed gaps (73%), which I fixed; the latest one I scored once and left alone: 70%, with 10 fields safely flagged and 2 confidently wrong.
-7. **AI.** An optional local model (Ollama) is asked only about fields the rules missed, must quote the PDF line it used, and the code checks the quote is real before accepting anything. Accepted values are only "suggested", so a person still checks them.
+7. **AI.** An optional local model (Ollama, qwen3.5:4b on my laptop) is asked only about fields the rules missed, must quote the PDF line it used, and the code checks the quote is real and contains the value before accepting anything. Accepted values are only "suggested", so a person still checks them. Result on the fresh set: 70% → 92.5%, no new wrong values, about 7.6 seconds per invoice that needed it.
 
 ## Design decisions and why
 
@@ -36,11 +36,11 @@ Everything here matches the code and the measured results in this repository. Pr
 
 ## Numbers to remember
 
-- **201** automated tests.
+- **202** automated tests.
 - dev / test: **100%** of fields; scanned invoices **100%** flagged; **every** "found" value has a real evidence line.
 - First new-layout set: **73% → 100%** after fixing the root causes (then it no longer counts as unseen).
 - Fresh new-layout set, scored once: **70%** correct, **10** flagged for a person, **2** wrong but marked found.
-- AI comparison: see `docs/ai_results.md` (run on my laptop with Ollama).
+- Rules + local AI on the fresh set: **92.5%** (37/40), **9 of 10** gaps filled with verified suggestions, **0** new wrong values, **1** suggestion rejected by the evidence check, about **7.6 s** per invoice that needed the model.
 
 ## Problems I hit and how I fixed them (STAR stories)
 
@@ -67,6 +67,8 @@ Everything here matches the code and the measured results in this repository. Pr
 13. **What is CSV injection and why handle it?** Excel can run a cell starting with `=` as a formula. Supplier names come from untrusted PDFs, so those cells get a leading apostrophe.
 14. **What would you do next?** Column-aware reading to remove the two dangerous supplier errors, OCR for scans, and a test on real invoices.
 15. **Biggest lesson?** Measure on data you didn't tune on, and treat "confidently wrong" separately from "don't know".
+16. **Did the AI actually help?** Yes, measured: on the fresh layouts it filled 9 of the 10 gaps (70% → 92.5%) and added no wrong values. Where a field truly doesn't exist, it returned nothing. It can't fix the two wrong supplier names, because the rules mark those "found" and only gaps are sent to the model.
+17. **Why was one AI answer rejected?** The tax on that invoice is CGST and SGST on two lines, so the total tax isn't written on any single line, and the check requires the value to appear in the quoted line. Rejecting it is the safe choice; the reviewer types it.
 
 ## How it was built (say this honestly if asked)
 

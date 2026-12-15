@@ -150,10 +150,15 @@ def ai_fill(result, pages, model, ask=None, url=OLLAMA_URL):
     """Fill missing/ambiguous fields of an extraction result with verified AI suggestions (in place)."""
     ask = ask or ollama_chat
     targets = [n for n in FIELDS if result["fields"][n]["status"] in TARGET_STATUSES]
-    info = {"model": model, "asked": targets, "accepted": [], "rejected": [], "error": None, "seconds": 0.0}
+    info = {"model": model, "asked": [], "accepted": [], "rejected": [], "error": None, "seconds": 0.0,
+            "skipped": None}
     result["ai"] = info
-    if result["doc_type"] != "typed" or not targets:
-        return result                     # scanned pages have no text to read; nothing to ask otherwise
+    if result["doc_type"] != "typed":
+        info["skipped"] = result["doc_type"]   # scanned pages have no text to read: nothing is sent
+        return result
+    if not targets:
+        return result                          # the rules found everything
+    info["asked"] = targets
 
     started = time.time()
     try:

@@ -53,3 +53,16 @@ columns apart (as `value_below()` already does for table headers).
 Caveat: the same author wrote these layouts knowing how the rules work. Real invoices from other companies would be
 a fairer test.
 
+## Fresh layouts: rules + local AI (15 Dec 2026)
+Same 8 invoices, rules unchanged, with the optional AI step (`app/llm.py`) using Ollama `qwen3.5:4b` on the
+laptop (16 GB RAM, RTX 2050 with 4 GB). Only fields the rules marked missing/ambiguous were sent; a suggestion was kept only if
+it quoted a real PDF line containing the value. Full details: [ai_results.md](ai_results.md).
+
+| Set | Fields correct | Flagged for a person | Wrong but marked found |
+|---|---|---|---|
+| fresh, rules only | 28/40 (70%) | 10 | 2 |
+| fresh, rules + AI | 37/40 (92.5%) | 1 | 2 |
+
+The AI added 9 correct values and no wrong ones (about 7.6 s per invoice that needed it). On test and dev it was
+asked only for invoice numbers that truly don't exist, and correctly gave none.
+

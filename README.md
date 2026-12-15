@@ -2,7 +2,7 @@
 
 Local-first invoice processing with a person in the loop. Upload a supplier invoice PDF; rules extract five fields (invoice number, date, total, supplier, tax), each with the exact line of PDF text it came from as evidence. A reviewer checks the values in a form, corrects anything wrong, and approves or rejects. Approved invoices export to CSV. Duplicates are flagged and can't be approved twice. An optional local AI model (Ollama) suggests only the fields the rules missed, and every suggestion must quote a real line of the PDF.
 
-**Status: v1.0** (portfolio version). Upload → extract → review queue → approve/reject → CSV works end to end with n8n forms, FastAPI and SQLite. 201 automated tests. Measured honestly on synthetic invoices, including a set of new layouts scored once (70%, see [Results](#results)).
+**Status: v1.0** (portfolio version). Upload → extract → review queue → approve/reject → CSV works end to end with n8n forms, FastAPI and SQLite. 202 automated tests. Measured honestly on synthetic invoices, including a set of new layouts scored once: rules alone 70%, rules + a local model (qwen3.5:4b) 92.5% with no new wrong values (see [Results](#results)).
 
 ## Architecture
 
@@ -72,8 +72,9 @@ Full details in [docs/results.md](docs/results.md); AI comparison in [docs/ai_re
 | unseen, before fixes | 6 | 22/30 (73%) | – | – | – |
 | unseen, after fixes (now used for tuning) | 6 | 30/30 | 0 | 0 | – |
 | **fresh: new layouts, scored once** | 8 | **28/40 (70%)** | 10 | 2 | – |
+| **fresh, rules + local AI** (qwen3.5:4b, verified suggestions) | 8 | **37/40 (92.5%)** | 1 | 2 | – |
 
-Every value put forward as found has a source line that exists in the PDF. The fresh score is the honest one: the two dangerous errors are supplier names merged with text from the other half of the page.
+Every value put forward has a source line that exists in the PDF. The fresh scores are the honest ones. The AI filled 9 of the 10 gaps, each backed by a real PDF line, invented nothing where a field truly doesn't exist, and added no wrong values; it took about 7.6 s per invoice that needed it on a laptop (16 GB RAM, RTX 2050 with 4 GB). The two dangerous errors are supplier names merged with text from the other half of the page; the rules mark them "found", so the AI is never asked about them.
 
 ## Run it (Windows PowerShell)
 
@@ -131,7 +132,7 @@ python scripts/clean_n8n_export.py n8n\docflow_workflows.json
 python -m scripts.ai_experiment                    # or: --model llama3.2:3b
 
 # Use it in the API: only fields the rules missed, as "suggested" values
-$env:DOCFLOW_AI_MODEL = "llama3.2:3b"
+$env:DOCFLOW_AI_MODEL = "qwen3.5:4b"
 python -m uvicorn app.api:app --host 0.0.0.0 --port 8000
 ```
 
@@ -145,7 +146,7 @@ n8n/        docflow_v0_5_review.json (upload + review), docflow_review_queue.jso
 samples/    dev/, test/, unseen/, fresh/ : synthetic invoice PDFs + labels.csv
 scripts/    make_samples.py, make_unseen.py, make_fresh.py (generate invoices), evaluate.py (score),
             ai_experiment.py (rules vs rules + AI), clean_n8n_export.py (strip personal data from exports)
-tests/      pytest (201): reading, rules, layouts, API, database, review, duplicates, queue, export,
+tests/      pytest (202): reading, rules, layouts, API, database, review, duplicates, queue, export,
             AI help (with fake models), scoring, and checks on the workflow files
 docs/       acceptance.md, results.md, ai_results.md, DEMO.md, INTERVIEW.md
 ```
@@ -163,6 +164,7 @@ Python 3.12, pdfplumber, pypdfium2, FastAPI, Uvicorn, SQLite, pytest, ReportLab 
 - All invoices are synthetic, and the same author wrote the fresh layouts knowing how the rules work. Real invoices from other companies are the next real test.
 - Two-column layouts can merge left and right text into one line; this caused both dangerous errors on the fresh set (supplier name). Fix: use word positions to keep columns apart, as `value_below()` already does for table headers.
 - The AI check proves the evidence line is real, not that it is the right field (a PO number would pass as an invoice number). That's why AI values are only `suggested` and a person reviews them.
+- A value split over two lines (CGST + SGST) can't be quoted from one line, so the AI check rejects it; the reviewer fills it in.
 - Scanned PDFs are flagged but not read (no OCR yet).
 - Single-user design: SQLite, no login for reviewers. A multi-user version would add authentication and a server database such as PostgreSQL.
 
@@ -175,7 +177,7 @@ Python 3.12, pdfplumber, pypdfium2, FastAPI, Uvicorn, SQLite, pytest, ReportLab 
 - [x] Clear "API not running" page in the workflows
 - [x] Duplicate detection: flag repeat uploads, block approving the same invoice twice
 - [x] A fresh set of new layouts for an honest score
-- [x] Optional local AI (Ollama) for missed fields, with evidence checks and an experiment script
+- [x] Optional local AI (Ollama) for missed fields, with evidence checks: fresh set 70% → 92.5%, no new wrong values
 - [ ] Column-aware reading to remove the two "wrong but found" supplier errors (then a new fresh set)
 - [ ] OCR for scanned invoices
 - [ ] Test on real invoices (with permission), and reviewer login

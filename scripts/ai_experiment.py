@@ -38,6 +38,8 @@ def run(model, sets, ask=None, url=OLLAMA_URL):
         def with_ai(path):
             result = ai_fill(extract(path), read_pages(path), model, ask=ask, url=url)
             info = result["ai"]
+            if info["skipped"]:
+                log["details"].append(f"{path.name}: {info['skipped']} document, not sent to the model")
             if info["asked"]:
                 log["calls"] += 1
                 log["asked"] += len(info["asked"])

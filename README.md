@@ -47,7 +47,7 @@ GET /export.csv -> approved invoices only        GET /stats -> how often reviewe
 | `GET` | `/queue/next` | The invoice that has waited longest for review. `404` when nothing is waiting. |
 | `GET` | `/export.csv` | Approved invoices only, final values, plus which fields were corrected. |
 | `GET` | `/stats` | Counts by status, and per field how often reviewers corrected the extracted value. |
-| `GET` | `/health` | Liveness check. |
+| `GET` | `/health` | Liveness check. Also shows `ai_model`: the Ollama model that is switched on, or `null` for rules only. |
 
 Uploads are checked for size (10 MB max) and a real PDF header before anything is read or saved.
 
@@ -148,7 +148,7 @@ scripts/    make_samples.py, make_unseen.py, make_fresh.py (generate invoices), 
             ai_experiment.py (rules vs rules + AI), clean_n8n_export.py (strip personal data from exports)
 tests/      pytest (202): reading, rules, layouts, API, database, review, duplicates, queue, export,
             AI help (with fake models), scoring, and checks on the workflow files
-docs/       acceptance.md, results.md, ai_results.md, DEMO.md, INTERVIEW.md
+docs/       CODE_AND_N8N.md (every module and n8n node explained), acceptance.md, results.md, ai_results.md, DEMO.md, INTERVIEW.md
 ```
 
 ## Data

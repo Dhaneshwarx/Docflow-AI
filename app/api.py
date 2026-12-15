@@ -56,8 +56,8 @@ def root():
 
 @app.get("/health")
 def health():
-    """Quick check that the service is running (n8n can call this first)."""
-    return {"status": "ok"}
+    """Quick check that the service is running. "ai_model" is the Ollama model switched on, or null (rules only)."""
+    return {"status": "ok", "ai_model": os.environ.get("DOCFLOW_AI_MODEL") or None}
 
 
 async def _extract_upload(file: UploadFile):

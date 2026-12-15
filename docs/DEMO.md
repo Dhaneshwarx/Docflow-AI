@@ -32,6 +32,10 @@
 - **n8n page says "Could not reach DocFlow"**: the API window isn't running; start it (step 3 above).
 - **`docker` errors**: Docker Desktop isn't running yet; open it and wait.
 - **Port error (WinError 10013 / 10048)**: another API window is still running; close it first.
+- **No error, but the API behaves like the old one** (for example the AI help does nothing): on Windows a second API can
+  start on the same port without any error while the first one keeps answering. See what is listening:
+  `Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object LocalAddress, OwningProcess`.
+  Close every API window (Ctrl+C), check that nothing listens on port 8000 any more, then start one API.
 
 ## Optional: AI help
 
@@ -40,4 +44,7 @@ Stop the API, then start it with a local model (Ollama app running):
 $env:DOCFLOW_AI_MODEL = "qwen3.5:4b"
 cd D:\docflow; .\.venv\Scripts\python.exe -m uvicorn app.api:app --host 0.0.0.0 --port 8000
 ```
-Upload `samples\fresh\fresh_02.pdf`: if the model finds the total and quotes a real line, the review page shows it with status `suggested`. Results of the full comparison: `docs/ai_results.md`.
+Check that it is on before you upload: `curl.exe -s http://127.0.0.1:8000/health` must show `"ai_model":"qwen3.5:4b"`
+(`null` means the API is running without the AI).
+
+Upload `samples\fresh\fresh_02.pdf` (or `fresh_06.pdf` if `fresh_02` is already approved): if the model finds the total and quotes a real line, the review page shows it with status `suggested`. Results of the full comparison: `docs/ai_results.md`.

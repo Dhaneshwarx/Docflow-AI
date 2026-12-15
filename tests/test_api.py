@@ -19,10 +19,13 @@ def upload(path, name=None, content_type="application/pdf"):
         return client.post("/extract", files={"file": (name or path.name, f, content_type)})
 
 
-def test_health():
+def test_health(monkeypatch):
+    monkeypatch.delenv("DOCFLOW_AI_MODEL", raising=False)
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json() == {"status": "ok", "ai_model": None}                        # rules only
+    monkeypatch.setenv("DOCFLOW_AI_MODEL", "qwen3.5:4b")
+    assert client.get("/health").json() == {"status": "ok", "ai_model": "qwen3.5:4b"}   # AI help is on
 
 
 def test_extract_typed_invoice_returns_all_fields():
